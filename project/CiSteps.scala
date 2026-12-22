@@ -34,27 +34,24 @@ object CiSteps {
   private val diskCachePath = "~/.cache/sbt"
 
   // Bump the version to start from empty caches
-  private def diskCacheKeyPrefix(job: String) = s"sbt-disk-v1-$job-$${{ steps.cache-week.outputs.week }}-"
+  private def diskCacheKeyPrefix(job: String) = s"sbt-disk-v1-$job-"
 
   /**
    * Steps around the build step of a job that keep sbt's disk cache (the
    * compiled classes, among others) between runs. There is one cache per job,
-   * so that each holds what its job compiles. Every push to the default branch
-   * saves a new one; other runs restore the most recent one of the current
-   * week. The week in the key starts every week from an empty cache, so that
-   * the cache doesn't keep growing.
+   * so that each holds what its job compiles. Pushes to the default branch
+   * build from scratch and save a new cache: sbt never removes anything from
+   * its disk cache, so restoring the previous one there would make the cache
+   * grow with every push. All other runs restore the most recent cache of their
+   * job. GitHub evicts the old caches.
    */
   def sbtDiskCache(job: String): (Seq[Step.SingleStep], Seq[Step.SingleStep]) = {
     val key    = diskCacheKeyPrefix(job) + "${{ github.sha }}"
     val before = Seq(
       Step.SingleStep(
-        name = "Compute the week of the sbt disk cache",
-        id = Some("cache-week"),
-        run = Some("""echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"""")
-      ),
-      Step.SingleStep(
         name = "Restore the sbt disk cache",
         uses = Some(actionsCacheRef("restore")),
+        condition = Some(Condition.Expression(s"!($onDefaultBranchPush)")),
         parameters = Map(
           "path"         -> Json.Str(diskCachePath),
           "key"          -> Json.Str(key),

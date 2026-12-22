@@ -58,15 +58,13 @@ jobs:
       uses: coursier/cache-action@v9.0.1
       with:
         cacheMode: ${{ (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) && 'write' || 'read' }}
-    - name: Compute the week of the sbt disk cache
-      id: cache-week
-      run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
     - name: Restore the sbt disk cache
       uses: actions/cache/restore@v6.1.0
+      if: ${{ !(github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
       with:
         path: ~/.cache/sbt
-        key: sbt-disk-v1-${{ matrix.build }}-${{ steps.cache-week.outputs.week }}-${{ github.sha }}
-        restore-keys: sbt-disk-v1-${{ matrix.build }}-${{ steps.cache-week.outputs.week }}-
+        key: sbt-disk-v1-${{ matrix.build }}-${{ github.sha }}
+        restore-keys: sbt-disk-v1-${{ matrix.build }}-
     - name: Build modules
       run: sbt --no-colors ${{ matrix.build }}/testFull
       env:
@@ -76,7 +74,7 @@ jobs:
       if: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
       with:
         path: ~/.cache/sbt
-        key: sbt-disk-v1-${{ matrix.build }}-${{ steps.cache-week.outputs.week }}-${{ github.sha }}
+        key: sbt-disk-v1-${{ matrix.build }}-${{ github.sha }}
   docs:
     name: Docs
     runs-on: ubuntu-latest
