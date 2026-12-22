@@ -43,7 +43,7 @@ lazy val ciSettings: Seq[Setting[?]] = Seq(
       Job(
         id = "lint",
         name = "Lint",
-        steps = Seq(Checkout.value, SetupJava("17"), SetupSBT, CacheDependencies) ++
+        steps = Seq(Checkout.value, SetupJava("17"), CiSteps.setupSbt, CiSteps.cacheDependencies) ++
           ciCheckGithubWorkflowSteps.value ++
           Seq(Step.SingleStep(name = "Check scalafmt", run = Some("sbt --no-colors scalafmtCheckAll")))
       )
@@ -65,19 +65,23 @@ lazy val ciSettings: Seq[Setting[?]] = Seq(
             failFast = false
           )
         ),
-        steps = Seq(
-          Checkout.value,
-          SetupJava("17"),
-          SetupSBT,
-          CacheDependencies,
-          Step.SingleStep(
-            name = "Build modules",
-            run = Some("sbt --no-colors ${{ matrix.build }}/test"),
-            env = Map(
-              "JAVA_OPTS" -> "-Dquill.macro.log=false -Xms4g -Xmx4g -Xss10m -XX:ReservedCodeCacheSize=256m -XX:+TieredCompilation"
-            )
-          )
-        )
+        steps = {
+          val (restoreDiskCache, saveDiskCache) = CiSteps.sbtDiskCache("${{ matrix.build }}")
+          Seq(Checkout.value, SetupJava("17"), CiSteps.setupSbt, CiSteps.cacheDependencies) ++
+            restoreDiskCache ++
+            Seq(
+              Step.SingleStep(
+                name = "Build modules",
+                // `testFull` runs every test: `test` would skip the tests whose inputs didn't change since they last
+                // passed, and the sbt disk cache would carry those results over from earlier runs
+                run = Some("sbt --no-colors ${{ matrix.build }}/testFull"),
+                env = Map(
+                  "JAVA_OPTS" -> "-Dquill.macro.log=false -Xms4g -Xmx4g -Xss10m -XX:ReservedCodeCacheSize=256m -XX:+TieredCompilation"
+                )
+              )
+            ) ++
+            saveDiskCache
+        }
       ),
       // Replaces the former `site.yml` pull request check: the README must be up to date and the website must build.
       // `rm -rf website` is needed because `docs/checkReadme` runs mdoc, which creates `website/docs`, and
@@ -90,6 +94,7 @@ lazy val ciSettings: Seq[Setting[?]] = Seq(
           Checkout.value,
           SetupJava("17"),
           SetupSBT,
+          // The docs job only runs on pull requests, so it keeps saving its own dependency cache
           CacheDependencies,
           Step.SingleStep(name = "Check if the README file is up to date", run = Some("sbt --no-colors docs/checkReadme")),
           Step.SingleStep(
