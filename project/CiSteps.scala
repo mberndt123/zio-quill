@@ -29,10 +29,10 @@ object CiSteps {
   // Test of the disk cache mode proposed for sbt/setup-sbt
   def setupSbtWithDiskCache(job: String): Step.SingleStep = Step.SingleStep(
     name = "Setup SBT",
-    uses = Some(ActionRef("mberndt123/setup-sbt@0e18e4a0276a948160a3d753f927de39287487f3")),
+    uses = Some(ActionRef("mberndt123/setup-sbt@f054502cc40b8044b23614a452272c84d96f65c1")),
     parameters = Map(
-      "disk-cache-mode" -> Json.Str("default-branch"),
-      "disk-cache-key"  -> Json.Str(job)
+      "disk-cache"     -> Json.Str("default-branch"),
+      "disk-cache-key" -> Json.Str(job)
     )
   )
 }
