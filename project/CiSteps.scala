@@ -26,50 +26,13 @@ object CiSteps {
     parameters = Map("cacheMode" -> Json.Str(cacheMode))
   )
 
-  private val actionsCache = V("actions/cache")
-
-  private def actionsCacheRef(action: String): ActionRef =
-    ActionRef(actionsCache.replace("actions/cache@", s"actions/cache/$action@"))
-
-  private val diskCachePath = "~/.cache/sbt"
-
-  // Bump the version to start from empty caches
-  private def diskCacheKeyPrefix(job: String) = s"sbt-disk-v1-$job-"
-
-  /**
-   * Steps around the build step of a job that keep sbt's disk cache (the
-   * compiled classes, among others) between runs. There is one cache per job,
-   * so that each holds what its job compiles. Pushes to the default branch
-   * build from scratch and save a new cache: sbt never removes anything from
-   * its disk cache, so restoring the previous one there would make the cache
-   * grow with every push. All other runs restore the most recent cache of their
-   * job. GitHub evicts the old caches.
-   */
-  def sbtDiskCache(job: String): (Seq[Step.SingleStep], Seq[Step.SingleStep]) = {
-    val key    = diskCacheKeyPrefix(job) + "${{ github.sha }}"
-    val before = Seq(
-      Step.SingleStep(
-        name = "Restore the sbt disk cache",
-        uses = Some(actionsCacheRef("restore")),
-        condition = Some(Condition.Expression(s"!($onDefaultBranchPush)")),
-        parameters = Map(
-          "path"         -> Json.Str(diskCachePath),
-          "key"          -> Json.Str(key),
-          "restore-keys" -> Json.Str(diskCacheKeyPrefix(job))
-        )
-      )
+  // Test of the disk cache mode proposed for sbt/setup-sbt
+  def setupSbtWithDiskCache(job: String): Step.SingleStep = Step.SingleStep(
+    name = "Setup SBT",
+    uses = Some(ActionRef("mberndt123/setup-sbt@0e18e4a0276a948160a3d753f927de39287487f3")),
+    parameters = Map(
+      "disk-cache-mode" -> Json.Str("default-branch"),
+      "disk-cache-key"  -> Json.Str(job)
     )
-    val after = Seq(
-      Step.SingleStep(
-        name = "Save the sbt disk cache",
-        uses = Some(actionsCacheRef("save")),
-        condition = Some(Condition.Expression(onDefaultBranchPush)),
-        parameters = Map(
-          "path" -> Json.Str(diskCachePath),
-          "key"  -> Json.Str(key)
-        )
-      )
-    )
-    (before, after)
-  }
+  )
 }

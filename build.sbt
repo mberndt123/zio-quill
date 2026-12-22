@@ -66,9 +66,7 @@ lazy val ciSettings: Seq[Setting[?]] = Seq(
           )
         ),
         steps = {
-          val (restoreDiskCache, saveDiskCache) = CiSteps.sbtDiskCache("${{ matrix.build }}")
-          Seq(Checkout.value, SetupJava("17"), CiSteps.setupSbt, CiSteps.cacheDependencies) ++
-            restoreDiskCache ++
+          Seq(Checkout.value, SetupJava("17"), CiSteps.setupSbtWithDiskCache("${{ github.job }}-${{ matrix.build }}"), CiSteps.cacheDependencies) ++
             Seq(
               Step.SingleStep(
                 name = "Build modules",
@@ -79,8 +77,7 @@ lazy val ciSettings: Seq[Setting[?]] = Seq(
                   "JAVA_OPTS" -> "-Dquill.macro.log=false -Xms4g -Xmx4g -Xss10m -XX:ReservedCodeCacheSize=256m -XX:+TieredCompilation"
                 )
               )
-            ) ++
-            saveDiskCache
+            )
         }
       ),
       // Replaces the former `site.yml` pull request check: the README must be up to date and the website must build.
